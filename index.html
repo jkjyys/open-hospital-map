@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>지금 문 연 병원, 약국</title>
+<meta name="description" content="내 위치에서 지금 진료 중인 병원, 응급실, 문 연 약국을 지도와 목록으로 찾습니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231546d8'/><path d='M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z' fill='white'/></svg>">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1020);--ink:light-dark(#10152a,#eef1fb);--sub:light-dark(#525a74,#a9b2d0);--line:light-dark(#d9deec,#2a3356);--blue:light-dark(#1546d8,#8aa8ff);--sign:light-dark(#1546d8,#1a3cab);--track:light-dark(#e8ecf7,#1c2546);--red:light-dark(#d3122e,#ff7f8e);--redfill:light-dark(#d3122e,#e33a50);--green:light-dark(#0a7a45,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'IBM Plex Sans KR','Malgun Gothic',sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+.in{max-width:1280px;margin:auto;padding-inline:20px}
+header{background:var(--sign);color:#fff;padding-block:24px 22px}
+h1,h2,#big{font-family:'Do Hyeon','Malgun Gothic',sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:24px}#big{font-size:clamp(34px,6vw,52px);margin:16px 0 6px;text-wrap:balance}
+#sum{margin:0;font-size:17px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:10px;margin-top:18px;position:relative}
+label.f{font-size:14px;display:grid;gap:4px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:46px;padding:0 12px}
+header input{border-color:#fff;width:100%}button{cursor:pointer}
+:focus-visible{outline:3px solid light-dark(#ff9d00,#ffd166);outline-offset:2px}
+.when{display:flex;gap:6px;align-items:end;flex-wrap:wrap}
+.when button[aria-pressed=true]{background:#fff;color:#1546d8;font-weight:700}
+.when button[aria-pressed=false]{background:transparent;color:#fff;border-color:#fff}
+#at{width:auto;flex:1 1 210px}
+#hits{position:absolute;z-index:5;top:100%;left:0;width:min(100%,520px);margin:4px 0 0;padding:0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 30px #0005;max-height:330px;overflow:auto}
+#hits button{width:100%;border:0;text-align:left;border-radius:0;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--ink)}
+#hits button:hover,#hits [aria-selected=true] button{background:var(--track)}#hits small{color:var(--sub);flex:none}#hits p{margin:0;padding:12px;color:var(--ink)}
+.bar{border-bottom:1px solid var(--line)}
+.dep{display:flex;gap:8px;padding-block:14px;overflow-x:auto}.dep>*{flex:none}
+.dep button{border-radius:23px;padding-inline:16px}.dep button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dep select{border-radius:23px;max-width:180px}.dep select.on{background:var(--ink);color:var(--bg)}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px;padding-bottom:8px}.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--blue)}
+section{padding-block:30px 6px}h2{font-size:28px}section>p{margin:6px 0 0;color:var(--sub);max-width:62ch}
+ul.l{list-style:none;margin:14px 0 0;padding:0;border-top:2px solid var(--ink)}
+.l>li{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px 28px;padding-block:16px;border-bottom:1px solid var(--line)}
+h3{margin:0;font-size:18px;line-height:1.3}h3 small{font-weight:400;font-size:14px;color:var(--sub);margin-left:6px}
+.l p{margin:3px 0 0;font-size:14px;color:var(--sub)}
+.st{font-weight:700;color:var(--blue);font-size:16px}.er .st{color:var(--red)}.st small{font-size:14px;font-weight:400;color:var(--sub);margin-left:6px}
+.tl{position:relative;height:16px;background:var(--track);border-radius:3px;margin-top:8px;overflow:hidden}
+.tl i{position:absolute;inset-block:0;background:var(--blue)}.er .tl i{background:var(--redfill)}.tl b{position:absolute;inset-block:0;width:3px;margin-left:-1px;background:light-dark(#ff8a00,#ffc247)}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);line-height:1.4}
+.go{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:6px}.go a{color:var(--blue);font-weight:500;font-size:15px;min-height:44px;display:inline-flex;align-items:center;text-underline-offset:3px}
+.more{margin:14px 0 0;width:100%}.none{padding:18px 0;margin:0!important;color:var(--ink)!important}
+footer{background:var(--sign);color:#fff;margin-top:44px;padding-block:30px}
+footer h2{margin-bottom:12px}footer a{color:#fff}.tel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}.tel b{display:block;font:400 32px/1.1 'Do Hyeon','Malgun Gothic',sans-serif}.tel p{margin:0}
+.src{margin:24px 0 0;font-size:14px;max-width:80ch}
+[hidden]{display:none!important}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
+#gps{background:#fff;color:#1546d8;border-color:#fff;font-weight:700}#gps[aria-busy=true]{opacity:.7}
+.kind{display:flex;gap:4px;background:#0003;padding:4px;border-radius:8px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.kind button{background:transparent;color:#fff;border:0;min-height:44px;padding-inline:20px;font-weight:700}.kind button[aria-pressed=true]{background:#fff;color:#1546d8}
+#msg{margin:10px 0 0;font-size:15px}
+#mapbox{position:relative}#map{height:44vh;min-height:300px;background:var(--track);z-index:0}
+#again{position:absolute;z-index:2;top:12px;left:50%;transform:translateX(-50%);background:#1546d8;color:#fff;border:0;border-radius:23px;font-weight:700;box-shadow:0 3px 12px #0005;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:0;padding:8px 16px;color:var(--sub)}.key i{display:inline-block;width:12px;height:12px;border-radius:50% 50% 50% 0;rotate:-45deg;margin-right:6px}
+.pin{display:block;filter:drop-shadow(0 2px 2px #0006)}.pin text{font:700 13px 'IBM Plex Sans KR','Malgun Gothic',sans-serif;fill:#fff;text-anchor:middle}
+.leaflet-container{font:15px/1.45 'IBM Plex Sans KR','Malgun Gothic',sans-serif}.leaflet-popup-content{margin:12px 16px}.leaflet-popup-content p{margin:3px 0}.leaflet-popup-content b{font-size:16px}.leaflet-popup-content a{display:inline-block;padding:8px 14px 4px 0;color:#1546d8;font-weight:500}.leaflet-container .leaflet-control-attribution{font-size:13px}
+.me{width:20px;height:20px;border-radius:50%;background:#1546d8;border:4px solid #fff;box-shadow:0 0 0 2px #1546d8,0 2px 8px #0008}
+.ph .st{color:var(--green)}.ph .tl i{background:var(--green)}
+.go button{border:0;background:none;padding:0;color:var(--blue);font-size:15px;font-weight:500;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:900px){.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:1280px;margin:auto}#mapbox{order:2;position:sticky;top:0;height:100vh}#map{height:calc(100vh - 40px)}.cols .l>li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:899px){.dark-none{display:none}}
+@media(max-width:640px){header{padding-block:14px}#big{margin-top:12px;font-size:32px}.find{grid-template-columns:minmax(0,1fr) auto}.when{grid-column:1/-1}.l>li{grid-template-columns:minmax(0,1fr)}.in{padding-inline:16px}}
+</style></head><body>
+<header><div class="in">
+<div class="top"><h1>지금 문 연 곳</h1><div class="kind" role="group" aria-label="찾을 곳"><button id="k-h" aria-pressed="true">병원</button><button id="k-p" aria-pressed="false">약국</button></div></div>
+<p id="big" aria-live="polite">병원 정보를 불러오는 중</p>
+<p id="sum"><span id="load">잠시만 기다려 주세요</span></p>
+<div class="find">
+<label class="f" for="q">동네, 병원, 약국 이름<input id="q" type="search" autocomplete="off" placeholder="예: 역삼동, 해운대구" role="combobox" aria-expanded="false" aria-controls="hits"></label>
+<button id="gps">내 위치</button>
+<div class="when" role="group" aria-label="기준 시각"><button id="now" aria-pressed="true">지금</button><button id="other" aria-pressed="false">다른 시각</button><input id="at" type="datetime-local" aria-label="방문할 날짜와 시각" hidden></div>
+<ul id="hits" role="listbox" hidden></ul>
+</div><p id="msg" role="status" hidden></p></div></header>
+<div class="bar" id="depbar"><div class="in"><div class="dep" id="dep" role="group" aria-label="진료과"></div>
+<label class="chk" id="spw" for="sp" hidden><input id="sp" type="checkbox"><span>이 과 전문의가 있는 곳만 보기</span></label></div></div>
+<div class="cols"><div id="mapbox"><div id="map" aria-label="주변 병원과 약국 지도"></div><button id="again" hidden>이 위치에서 다시 찾기</button><p class="key" id="key"></p></div>
+<main class="in" id="out"></main></div>
+<footer><div class="in"><h2>급할 때 바로 거는 번호</h2><div class="tel">
+<p><b>119</b>응급 신고, 응급처치 상담과 병원 안내</p><p><b>129</b>보건복지상담센터</p>
+<p><b>응급실 현황</b><a href="https://www.e-gen.or.kr" target="_blank" rel="noopener">응급의료포털 E-Gen</a>에서 확인</p>
+<p><b>문 연 약국</b><a href="https://www.pharm114.or.kr" target="_blank" rel="noopener">휴일지킴이약국</a>에서 확인</p></div>
+<p class="src">자료: 건강보험심사평가원 전국 병의원 및 약국 현황(2026년 9월 30일 기준, 공공누리 제1유형), 서울특별시 약국 운영시간 정보(2026년 12월 20일 기준). 병원과 약국이 신고한 시간이라 임시 휴무나 최근 변경은 반영되지 않습니다. 진료시간을 공개한 병원만 나오므로 여기 없는 병원도 문을 열었을 수 있습니다. 출발 전에 네이버 지도나 전화로 한 번 확인해 주세요.</p>
+<p class="src">내 위치는 이 기기 안에서 거리를 계산하는 데만 쓰고 저장하거나 보내지 않습니다. 다만 지도 그림을 받아 오느라 보고 있는 지도 영역이 OpenStreetMap에 전달됩니다.</p></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body></html>
