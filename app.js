@@ -70,7 +70,9 @@ const key=a=>$('key').innerHTML=a.map(([t,x])=>`<span><i style="background:${PIN
 function draw(){const src=S.kind==='p'?A:H;if(!src.length)return;const now=NOW(),hol=holiday(now),w=now.getUTCDay(),ph=S.kind==='p';
   const near=[];for(const r of src){if(Math.abs(r.y-S.place.y)>.6)continue;r.d=away(r,S.place);if(r.d<60)near.push(r)}near.sort((a,b)=>a.d-b.d);
   const f=near.filter(r=>r.d<30&&(ph||fit(r)));for(const r of f)r.s=status(r,now);
-  const open=f.filter(r=>r.s.s==='open'),c3=open.filter(r=>r.d<=3).length;
+  // 병원의 24시간 신고는 외래가 아닌 경우가 많아 확인된 진료로 세지 않는다
+  const all=r=>r.s.p.h&&r.s.p.h[0]===0&&r.s.p.h[1]===1440;
+  const open=f.filter(r=>r.s.s==='open'),sure=ph?open:open.filter(r=>!all(r)),c3=sure.filter(r=>r.d<=3).length;
   const next=f.filter(r=>(r.s.s==='closed'&&r.s.next||r.s.s==='lunch'&&r.d<3)&&(r.d<10||!open.length)).slice(0,60).sort((a,b)=>nx(a)-nx(b)||a.d-b.d);
   function nx(r){return r.s.s==='lunch'?r.s.until:r.s.next.i*1440+r.s.next.at}
   let html,list,big,none3='';const O2=open.slice(0,120);
@@ -86,9 +88,9 @@ function draw(){const src=S.kind==='p'?A:H;if(!src.length)return;const now=NOW()
     list=[...O2.map(r=>[r,ty]),...nh.slice(0,open.length?40:120).map(r=>[r,'unk'])];
     key([...(open.length?[['ph',off?'영업 신고':'문 연 약국']]:[]),...(nh.length?[['unk','영업시간 모름']]:[])]);
   }else{const unk=f.filter(r=>r.s.s==='unk'&&r.d<5),er=near.filter(r=>isER(r,now)),what=S.dep==='전체'?'병의원':S.dep;
-    big=c3?`3km 안에 ${what} ${c3}곳 진료 중`:er.length&&(!open.length||er[0].d<open[0].d)?`가장 가까운 응급실 ${km(er[0].d)}`:open.length?`가장 가까운 ${what} ${km(open[0].d)}`:'문 연 곳을 찾지 못했습니다';
+    big=c3?`3km 안에 ${what} ${c3}곳 진료 중`:er.length&&(!sure.length||er[0].d<sure[0].d)?`가장 가까운 응급실 ${km(er[0].d)}`:open.length?`가장 가까운 ${what} ${km(open[0].d)}`:'문 연 곳을 찾지 못했습니다';
     if(!c3)none3=`, 3km 안에 진료가 확인된 ${what} 없음`;
-    const O=sect('open',S.at?'그 시각에 진료하는 곳':'진료 중인 곳','',open,now,`${esc(S.place.n)}에서 30km 안에 진료시간이 확인되는 곳이 없습니다. 급하면 응급실이나 119를, 기다릴 수 있으면 다음에 여는 곳을 확인해 주세요.`);
+    const O=sect('open',open.length&&!sure.length?'24시간 진료로 신고한 곳':S.at?'그 시각에 진료하는 곳':'진료 중인 곳','',open,now,`${esc(S.place.n)}에서 30km 안에 진료시간이 확인되는 곳이 없습니다. 급하면 응급실이나 119를, 기다릴 수 있으면 다음에 여는 곳을 확인해 주세요.`);
     const E=sect('er','가까운 응급실','병상 상황에 따라 받지 못할 수 있으니 가기 전에 전화하세요. 생명이 위급하면 바로 119에 신고하세요.',er,now,'60km 안에 응급실 정보가 없습니다. 급하면 바로 119에 전화하세요.');
     const N=!next.length&&open.length?'':sect('next','다음에 문 여는 곳','가까운 곳 중 빨리 여는 순서입니다.',next,now,'가까운 곳의 다음 진료시간을 찾지 못했습니다.');
     const U=unk.length?sect('unk','전화로 확인할 곳','오늘 진료하는지 신고 자료만으로는 알 수 없는 곳입니다.',unk,now,''):'';
