@@ -7,7 +7,7 @@ def rd(k):
     try: t=b.decode('utf-8-sig')
     except UnicodeDecodeError: t=b.decode('cp949','replace')
     return list(csv.DictReader(io.StringIO(t)))
-hosp,phar,det,dep=rd(0),rd(1),rd(3),rd(4)
+hosp,phar,fac,det,dep=rd(0),rd(1),rd(2),rd(3),rd(4)
 K='암호화요양기호'
 KIND=['상급종합','종합병원','병원','의원','치과병원','치과의원','한방병원','한의원','요양병원','정신병원','보건소','보건지소','보건진료소','보건의료원','조산원']
 AREA=dict(서울='02',부산='051',대구='053',인천='032',광주='062',대전='042',울산='052',세종='044',경기='031',강원='033',충북='043',충남='041',전북='063',전남='061',경북='054',경남='055',제주='064')
@@ -94,7 +94,13 @@ for r in dep:
         if r['과목별 전문의수'].strip() not in('','0'): spec[r[K]]|=b
 def nick(n):
     n=n.strip(); m=re.match(r'^(?:\(?(?:의료법인|학교법인|재단법인|사회복지법인|의)\)?\s*)?\S*(?:재단|법인|학원)\s+(.*(?:병원|의원|의료원|센터).*)$',n)
-    return m[1].strip() if m else n
+    return re.sub(r'^부속 ','',m[1].strip() if m else n)
+# 응급실 병상 수. 상세표(진료시간)를 내지 않은 대형병원(서울아산, 삼성서울 등)의 응급실을 이것으로 보완한다
+beds={r['암호화요양기호']:int(r['응급실병상수']) if r['응급실병상수'].strip().isdigit() else 0 for r in fac}
+ERK=('상급종합','종합병원','병원','보건의료원')
+have={d[K] for d in det}
+blank=dict.fromkeys(det[0],'')
+det+=[{**blank,K:r[K]} for r in hosp if r[K] not in have and r['종별코드명'] in ERK and (beds.get(r[K],0)>0 or r['종별코드명'] in ERK[:2])]
 rows=[]
 for d in det:
     r=base.get(d[K])
@@ -104,6 +110,9 @@ for d in det:
     h=[span(d[f'진료시작시간_{x}요일'],d[f'진료종료시간_{x}요일']) for x in DAYS]
     big=r['종별코드명'] in('상급종합','종합병원','병원','보건의료원')   # 치과, 한의원, 의원의 응급실 표시는 오기재가 많아 제외
     er=(1 if big and d['응급실_주간_운영여부']=='Y' else 0)|(2 if big and d['응급실_야간_운영여부']=='Y' else 0)
+    k,b=r['종별코드명'],beds.get(d[K],0)
+    if er and not b: er=0; stat['ER_no_bed']+=1
+    if not er and b and (d[K] not in have or k in('상급종합','종합병원','보건의료원')): er=7; stat['ER_from_beds']+=1   # 4: 병상 수로 추정
     if not any(h) and not er: stat['no_hours']+=1; continue
     sd,g,dg=region(r)
     if er: stat['ER_'+r['종별코드명']]+=1

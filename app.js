@@ -24,13 +24,13 @@ function fit(r){const d=S.dep;
   if(d==='전체')return r.k<4||(r.k>=10&&r.k<=13);
   if(r.k===8)return false;return !!((S.sp?r.sp:r.m)&1<<MED.indexOf(d))}
 function bar(r,now,er){const m=now.getUTCHours()*60+now.getUTCMinutes(),s=r.s,h=s.p.h,g=[];
-  if(er)g.push(r.er===3?[0,1440]:r.er===1?[540,1080]:[1080,1440]);
+  if(er)g.push((r.er&3)===3?[0,1440]:r.er===1?[540,1080]:[1080,1440]);
   else if(h){const l=s.l;if(l&&l[0]>h[0]&&l[1]<h[1])g.push([h[0],l[0]],[l[1],h[1]]);else g.push(h)}
   if(er&&r.er===2)g.push([0,540]);
   return `<div class="tl" aria-hidden="true">${g.map(([a,b])=>`<i style="left:${a/14.4}%;width:${(Math.min(b,1440)-a)/14.4}%"></i>`).join('')}<b style="left:${m/14.4}%"></b></div><div class="ax" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>`}
 function line(r,now,t){const s=r.s,h=s.p.h,m=now.getUTCHours()*60+now.getUTCMinutes(),w=r.k===15?'영업':'진료';
-  if(t==='er')return[r.er===3?'응급실 24시간 운영':'응급실 운영 중',KIND[r.k]];
-  if(r.nh)return['영업시간 정보 없음','전화로 확인해 주세요'];
+  if(t==='er')return r.er&4?['응급실 있음','운영 여부는 전화로 확인']:[r.er===3?'응급실 24시간 운영':'응급실 운영 중',KIND[r.k]];
+  if(r.nh)return[r.k===15?'영업시간 정보 없음':'외래 진료시간 정보 없음','전화로 확인해 주세요'];
   if(s.s==='open'){if(h&&h[0]===0&&h[1]===1440)return[`24시간 ${w}로 신고`.replace('영업로','영업으로'),'전화 확인 권장'];
     const left=s.until-m;return[`${hm(s.until)}까지 ${w}`,left<=60?`마감 ${left}분 전`:t==='duty'?'전화 확인 권장':s.reg?`접수 마감 ${hm(s.reg)}`:'']}
   if(s.s==='lunch')return[`점심시간, ${hm(s.until)}부터 다시 진료`,''];
@@ -43,7 +43,7 @@ function card(r,now,t){const [a,b]=line(r,now,t),er=t==='er';
   const sp=r.k!==15&&MED.includes(S.dep)&&(r.sp&1<<MED.indexOf(S.dep))?`, ${S.dep} 전문의 있음`:'';
   return `<li class="${er?'er':r.k===15?'ph':''}"><div><h3>${esc(r.n)}<small>${km(r.d)}</small></h3>${r.k===15?'':`<p>${esc(KIND[r.k]+sp)}</p>`}<p>${esc(r.a)}</p>
   <div class="go">${map?`<button data-pin="${r.id}" data-t="${t}">지도에서 보기</button>`:''}${links(r,t)}</div></div>
-  <div><span class="st">${esc(a)}${b?`<small>${esc(b)}</small>`:''}</span>${r.nh?'':bar(r,now,er)}</div></li>`}
+  <div><span class="st">${esc(a)}${b?`<small>${esc(b)}</small>`:''}</span>${(er?r.er&4:r.nh)?'':bar(r,now,er)}</div></li>`}
 function sect(id,t,p,a,now,none,ty=id){return `<section id="s-${id}"><h2>${t}</h2>${p?`<p>${p}</p>`:''}${a.length?`<ul class="l">${a.slice(0,n[id]).map(r=>card(r,now,ty)).join('')}</ul>${a.length>n[id]?`<button class="more" data-more="${id}">${Math.min(10,a.length-n[id])}곳 더 보기</button>`:''}`:`<p class="none">${none}</p>`}</section>`}
 
 /* 지도 */
@@ -56,7 +56,7 @@ function initMap(){if(!window.L){$('mapbox').hidden=true;return}
 function popup(r,t){const now=NOW(),[a,b]=line(r,now,t);return `<b>${esc(r.n)}</b><p>${esc(a)}${b?`, ${esc(b)}`:''}</p><p>${esc(r.a)}</p>${links(r,t)}`}
 function drawPins(list){if(!map)return;const want=new Map();for(const [r,t] of list)want.set(t+r.id,[r,t]);
   for(const [k,m] of pins)if(!want.has(k)){layer.removeLayer(m);pins.delete(k)}
-  for(const [k,[r,t]] of want)if(!pins.has(k)){const i=t==='er'?'er':t==='unk'||r.nh?'unk':r.k===15?'ph':'open';
+  for(const [k,[r,t]] of want)if(!pins.has(k)){const i=t==='er'?'er':t==='unk'?'unk':r.k===15?'ph':'open';
     const m=L.marker([r.y,r.x],{icon:pinIcon(i),title:r.n,alt:r.n,zIndexOffset:i==='er'?800:i==='unk'?-200:0}).bindPopup(()=>popup(r,t),{maxWidth:280,autoPanPadding:[20,20]}).addTo(layer);pins.set(k,m)}
   me.setLatLng([S.place.y,S.place.x]);
   if(refit){refit=false;$('again').hidden=true;map.closePopup();const c=list.map(x=>x[0]).sort((a,b)=>a.d-b.d).slice(0,8).map(r=>[r.y,r.x]);
@@ -87,7 +87,7 @@ function draw(){const src=S.kind==='p'?A:H;if(!src.length)return;const now=NOW()
     html=Os+Us+(next.length?sect('next','다음에 문 여는 약국','가까운 곳 중 빨리 여는 순서입니다.',next,now,''):'');
     list=[...O2.map(r=>[r,ty]),...nh.slice(0,open.length?40:120).map(r=>[r,'unk'])];
     key([...(open.length?[['ph',off?'영업 신고':'문 연 약국']]:[]),...(nh.length?[['unk','영업시간 모름']]:[])]);
-  }else{const unk=f.filter(r=>r.s.s==='unk'&&r.d<5),er=near.filter(r=>isER(r,now)),what=S.dep==='전체'?'병의원':S.dep;
+  }else{const unk=f.filter(r=>(r.s.s==='unk'||r.nh)&&r.d<5),er=near.filter(r=>isER(r,now)),what=S.dep==='전체'?'병의원':S.dep;
     big=c3?`3km 안에 ${what} ${c3}곳 진료 중`:er.length&&(!sure.length||er[0].d<sure[0].d)?`가장 가까운 응급실 ${km(er[0].d)}`:open.length?`가장 가까운 ${what} ${km(open[0].d)}`:'문 연 곳을 찾지 못했습니다';
     if(!c3)none3=`, 3km 안에 진료가 확인된 ${what} 없음`;
     const O=sect('open',open.length&&!sure.length?'24시간 진료로 신고한 곳':S.at?'그 시각에 진료하는 곳':'진료 중인 곳','',open,now,`${esc(S.place.n)}에서 30km 안에 진료시간이 확인되는 곳이 없습니다. 급하면 응급실이나 119를, 기다릴 수 있으면 다음에 여는 곳을 확인해 주세요.`);
@@ -132,7 +132,7 @@ $('again').onclick=()=>{const c=map.getCenter(),o={x:c.lng,y:c.lat},d=nearName(o
 /* 검색 */
 function find(){const v=$('q').value.trim(),k=v.split(/\s+/);sel=-1;if(!v||!P.length){hide();return}const last=k[k.length-1];
   hits=P.filter(p=>k.every(t=>p.n.includes(t))).sort((a,b)=>(b.l.startsWith(last)-a.l.startsWith(last))||b.c-a.c).slice(0,7).map(p=>({n:p.n,x:p.x,y:p.y,t:'동네'}));
-  if(v.length>1)for(const s of [H,A])hits.push(...s.filter(r=>r.n.includes(v)).slice(0,4).map(r=>({n:r.n,x:r.x,y:r.y,t:r.a.split(' ').slice(0,2).join(' ')})));
+  if(v.length>1)for(const s of [H,A])hits.push(...s.filter(r=>r.n.replace(/\s/g,'').includes(v.replace(/\s/g,''))).sort((a,b)=>a.k-b.k||away(a,S.place)-away(b,S.place)).slice(0,6).map(r=>({n:r.n,x:r.x,y:r.y,t:r.a.split(' ').slice(0,2).join(' ')})));
   $('hits').innerHTML=hits.length?hits.map((h,i)=>`<li role="option" aria-selected="false"><button data-i="${i}" tabindex="-1"><span>${esc(h.n)}</span><small>${esc(h.t)}</small></button></li>`).join(''):'<li><p>찾는 곳이 없습니다. 동 이름이나 구 이름으로 검색해 보세요.</p></li>';
   $('hits').hidden=false;$('q').setAttribute('aria-expanded',true)}
 const hide=()=>{$('hits').hidden=true;$('q').setAttribute('aria-expanded',false)};
@@ -144,7 +144,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))hide()
 
 dep();initMap();
 const get=async f=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f+' '+r.status);return r.json()};
-const load=(f,p)=>get(f).then(a=>a.map((x,i)=>{const r=parse(x);r.id=p+i;r.nh=r.k===15&&!r.h.some(Boolean);return r}));
+const load=(f,p)=>get(f).then(a=>a.map((x,i)=>{const r=parse(x);r.id=p+i;r.nh=!r.h.some(Boolean);return r}));
 const fail=e=>{console.error(e);$('big').textContent='정보를 불러오지 못했습니다';$('sum').textContent='페이지를 새로고침해 주세요. 급하면 119에 전화하세요.'};
 (async()=>{try{
   const ph=load('pharmacies.json','p');ph.catch(()=>{});
